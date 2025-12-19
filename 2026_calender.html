@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>2026 Productivity Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{margin:0;font-family:Segoe UI;background:#0f2027;padding:20px}
+.container{background:#fff;border-radius:20px;max-width:1800px;margin:auto}
+.header{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:30px;text-align:center}
+.main-layout{display:grid;grid-template-columns:420px 1fr}
+.sidebar{background:#f4f6f8;padding:25px;overflow:auto}
+.calendar-area{padding:25px}
+.section-title{font-size:1.5em;font-weight:800;margin:20px 0;color:#667eea}
+.task-item{background:#fff;padding:12px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.task-item.completed{background:#e6ffed}
+.checkbox{width:22px;height:22px}
+.add-btn,.save-btn{width:100%;padding:14px;border:none;border-radius:10px;background:#667eea;color:#fff;font-weight:700;cursor:pointer}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat-card{padding:15px;border-radius:10px;color:#fff;text-align:center}
+.completed{background:#38ef7d}
+.pending{background:#f5576c}
+.avg{background:#4facfe}
+.month-avg{background:#fa709a}
+.year-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.month-card{background:#fff;padding:15px;border-radius:15px}
+.days-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.day-box{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.green{background:#38ef7d;color:#fff}
+.yellow{background:#f9d423}
+.red{background:#f45c43;color:#fff}
+.today{border:3px solid gold}
+.bar-chart{display:flex;align-items:flex-end;height:200px;gap:6px}
+.bar{flex:1;background:#667eea;border-radius:6px}
+input{padding:10px;border-radius:8px;border:2px solid #667eea;width:100%}
+</style>
+</head>
+
+<body>
+<div class="container">
+<div class="header">
+<h1>🎯 Productivity Tracker</h1>
+<p>Track • Analyze • Improve</p>
+</div>
+
+<div class="main-layout">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+<h2 class="section-title">📊 Stats</h2>
+<div class="stats-grid">
+<div class="stat-card completed"><div id="completedDays">0</div>Done</div>
+<div class="stat-card pending"><div id="incompleteDays">0</div>Missed</div>
+<div class="stat-card avg"><div id="dailyAvg">0%</div>Year Avg</div>
+<div class="stat-card month-avg"><div id="monthAvg">0%</div>Month Avg</div>
+</div>
+
+<h2 class="section-title">✅ Core Tasks</h2>
+<div id="coreTasksList"></div>
+
+<h2 class="section-title">➕ Extra Tasks</h2>
+<input id="extraTaskInput" placeholder="Add task...">
+<button class="add-btn" onclick="addExtraTask()">Add Task</button>
+<div id="extraTasksList"></div>
+
+<button class="save-btn" onclick="saveDayProgress()">💾 Save Today</button>
+
+</div>
+
+<!-- CALENDAR -->
+<div class="calendar-area">
+<h2 class="section-title">📅 Calendar</h2>
+<div id="yearCalendar" class="year-grid"></div>
+
+<h2 class="section-title">📈 Last 30 Days</h2>
+<div id="consistencyChart" class="bar-chart"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+const STORAGE_KEY="productivity-tracker";
+
+const coreTasks=[
+{id:1,text:"Exercise 30 min",completed:false},
+{id:2,text:"Work 8:30–6:30",completed:false},
+{id:3,text:"Study 1 hour",completed:false},
+{id:4,text:"Creative Work 1 hour",completed:false}
+];
+
+let extraTasks=[];
+let dailyData={};
+
+function saveData(){
+localStorage.setItem(STORAGE_KEY,JSON.stringify({dailyData}));
+}
+
+function loadData(){
+const d=JSON.parse(localStorage.getItem(STORAGE_KEY));
+if(d) dailyData=d.dailyData||{};
+loadTodayTasks();
+}
+
+function loadTodayTasks(){
+const t=new Date();
+const key=`${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
+if(dailyData[key]){
+coreTasks.forEach((c,i)=>c.completed=dailyData[key].coreTasks?.[i]?.completed||false);
+extraTasks=dailyData[key].extraTasks||[];
+}
+renderAll();
+}
+
+function renderCoreTasks(){
+coreTasksList.innerHTML=coreTasks.map((t,i)=>`
+<div class="task-item ${t.completed?'completed':''}">
+${t.text}
+<input type="checkbox" class="checkbox"
+${t.completed?'checked':''}
+onchange="toggleCoreTask(${i})">
+</div>`).join("");
+}
+
+function toggleCoreTask(i){
+coreTasks[i].completed=!coreTasks[i].completed;
+renderCoreTasks();
+}
+
+function addExtraTask(){
+if(!extraTaskInput.value.trim())return;
+extraTasks.push({text:extraTaskInput.value,completed:false});
+extraTaskInput.value="";
+renderExtraTasks();
+}
+
+function renderExtraTasks(){
+extraTasksList.innerHTML=extraTasks.map((t,i)=>`
+<div class="task-item ${t.completed?'completed':''}">
+${t.text}
+<input type="checkbox" class="checkbox"
+${t.completed?'checked':''}
+onchange="toggleExtraTask(${i})">
+</div>`).join("");
+}
+
+function toggleExtraTask(i){
+extraTasks[i].completed=!extraTasks[i].completed;
+renderExtraTasks();
+}
+
+function saveDayProgress(){
+const d=new Date();
+const key=`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const all=[...coreTasks,...extraTasks];
+const done=all.filter(t=>t.completed).length;
+const status=done===all.length&&all.length?'green':done?'yellow':'red';
+
+dailyData[key]={
+status,
+completed:done,
+total:all.length,
+coreTasks:JSON.parse(JSON.stringify(coreTasks)),
+extraTasks:JSON.parse(JSON.stringify(extraTasks))
+};
+
+saveData();
+coreTasks.forEach(t=>t.completed=false);
+extraTasks=[];
+renderAll();
+alert("Saved!");
+}
+
+function renderCalendar(){
+yearCalendar.innerHTML="";
+const today=new Date();
+for(let i=0;i<12;i++){
+const m=new Date(today.getFullYear(),today.getMonth()+i,1);
+const days=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+let html=`<div class="month-card"><h3>${m.toLocaleString("default",{month:"long"})}</h3><div class="days-grid">`;
+for(let d=1;d<=days;d++){
+const key=`${m.getFullYear()}-${m.getMonth()}-${d}`;
+const s=dailyData[key]?.status||"";
+const t=today.getDate()===d&&today.getMonth()===m.getMonth();
+html+=`<div class="day-box ${s} ${t?'today':''}">${d}</div>`;
+}
+html+="</div></div>";
+yearCalendar.innerHTML+=html;
+}
+}
+
+function renderChart(){
+consistencyChart.innerHTML="";
+const today=new Date();
+for(let i=29;i>=0;i--){
+const d=new Date(today);
+d.setDate(d.getDate()-i);
+const key=`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const p=dailyData[key]?Math.round(dailyData[key].completed/dailyData[key].total*100):0;
+consistencyChart.innerHTML+=`<div class="bar" style="height:${Math.max(20,p*2)}px"></div>`;
+}
+}
+
+function updateStats(){
+let total=0,green=0,month=0,monthGreen=0;
+const now=new Date();
+for(const k in dailyData){
+total++;
+if(dailyData[k].status==="green")green++;
+const [y,m]=k.split("-").map(Number);
+if(y===now.getFullYear()&&m===now.getMonth()){
+month++;
+if(dailyData[k].status==="green")monthGreen++;
+}
+}
+completedDays.textContent=green;
+incompleteDays.textContent=total-green;
+dailyAvg.textContent=total?Math.round(green/total*100)+"%":"0%";
+monthAvg.textContent=month?Math.round(monthGreen/month*100)+"%":"0%";
+}
+
+function renderAll(){
+renderCoreTasks();
+renderExtraTasks();
+renderCalendar();
+renderChart();
+updateStats();
+}
+
+loadData();
+renderAll();
+</script>
+</body>
+</html>
